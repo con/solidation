@@ -21,6 +21,13 @@ variable.
   (all case-insensitive) and their Python integer equivalents.  [default value:
   INFO]
 
+- `--status-dir <DIR>` — Also write one JSON file per repository, creating
+  the directory if needed. For example, `solidation --status-dir status`
+  writes `status/con__solidation.json` for `con/solidation`. Each file contains
+  the repository name, size, and counts for stars, watchers, forks, open
+  issues, network, subscribers, and open pull requests. Subsequent runs
+  replace the files for the repositories in the report. The Markdown report
+  still goes to standard output.
 
 # Configuration
 

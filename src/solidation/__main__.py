@@ -4,6 +4,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import InitVar, dataclass, field
 from datetime import datetime, timedelta, timezone
 import importlib.metadata
+import json
 import logging
 import os
 from pathlib import Path
@@ -219,6 +220,25 @@ class Report:
                 commenters[c.user.login] += 1
         return commenters
 
+    def write_status(self, directory: Path) -> None:
+        directory.mkdir(parents=True, exist_ok=True)
+        for repo in self.repostats.values():
+            status = {
+                "full_name": repo.full_name,
+                "size": repo.size,
+                "stargazers_count": repo.stargazers_count,
+                "watchers_count": repo.watchers_count,
+                "forks_count": repo.forks_count,
+                "open_issues_count": repo.open_issues_count,
+                "network_count": repo.network_count,
+                "subscribers_count": repo.subscribers_count,
+                "open_prs_count": repo.open_prs_count,
+            }
+            path = directory / (repo.full_name.replace("/", "__") + ".json")
+            with path.open("w", encoding="utf-8") as fp:
+                json.dump(status, fp, indent=2)
+                fp.write("\n")
+
     def to_markdown(self) -> str:
         now = datetime.now(timezone.utc)
         dayscovered = self.config.recent_days
@@ -306,9 +326,11 @@ class Report:
 
         s += (
             f"##### Active issues in the past {dayscovered} days: "
-            f"{len(self.active_issues)} "
-            f"({len(self.active_issues) / len(self.open_ip) * 100:.0f}%)\n"
+            f"{len(self.active_issues)}"
         )
+        if self.open_ip:
+            s += f" ({len(self.active_issues) / len(self.open_ip) * 100:.0f}%)"
+        s += "\n"
         s += (
             "- Commenters: "
             + ", ".join(
@@ -455,7 +477,12 @@ def ensure_aware(dt: datetime) -> datetime:
     default=logging.INFO,
     help="Set logging level  [default: INFO]",
 )
-def main(config: Path, log_level: int) -> None:
+@click.option(
+    "--status-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    help="Write a JSON file with summary counts for each repository here.",
+)
+def main(config: Path, log_level: int, status_dir: Path | None) -> None:
     logging.basicConfig(
         format="%(asctime)s [%(levelname)-8s] %(name)s: %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S%z",
@@ -466,6 +493,8 @@ def main(config: Path, log_level: int) -> None:
         cfg = Configuration.model_validate(YAML(typ="safe").load(fp))
     cs = Consolidator(token=os.environ["GITHUB_TOKEN"], config=cfg)
     report = cs.run()
+    if status_dir is not None:
+        report.write_status(status_dir)
     print(report.to_markdown(), end="")
 
 
